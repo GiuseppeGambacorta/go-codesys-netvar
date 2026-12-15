@@ -2,6 +2,7 @@
   <Declarations><![CDATA[{attribute 'qualified_only'}
 VAR_GLOBAL
 	count : INT;
+	altrocount : INT;
 END_VAR]]></Declarations>
   <NetvarSettings Protocol="UDP">
     <ListIdentifier>1</ListIdentifier>

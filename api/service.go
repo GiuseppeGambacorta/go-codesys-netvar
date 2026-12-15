@@ -1,10 +1,12 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"math"
 	"mime"
@@ -43,12 +45,20 @@ type apiService struct {
 	inputSchema  gvlSchema
 	outputSchema gvlSchema
 	sender       valueSender
+	webRoot      fs.FS
 
+	sendMu          sync.Mutex
 	mu              sync.RWMutex
+	inputValues     map[string]any
+	inputUpdatedAt  time.Time
+	hasInput        bool
 	outputValues    map[string]any
 	outputUpdatedAt time.Time
 	hasOutput       bool
 }
+
+//go:embed web/*
+var webFiles embed.FS
 
 func newAPIService(inputSpec, outputSpec netvars.GVLSpec, sender valueSender) (*apiService, error) {
 	inputSchema, err := makeSchema(inputSpec)
@@ -62,11 +72,16 @@ func newAPIService(inputSpec, outputSpec netvars.GVLSpec, sender valueSender) (*
 	if sender == nil {
 		return nil, errors.New("input sender is required")
 	}
+	webRoot, err := fs.Sub(webFiles, "web")
+	if err != nil {
+		return nil, fmt.Errorf("open embedded web assets: %w", err)
+	}
 
 	return &apiService{
 		inputSchema:  inputSchema,
 		outputSchema: outputSchema,
 		sender:       sender,
+		webRoot:      webRoot,
 	}, nil
 }
 
@@ -134,6 +149,21 @@ func (s *apiService) handler() http.Handler {
 	mux.HandleFunc("/schema/input", s.handleInputSchema)
 	mux.HandleFunc("/schema/output", s.handleOutputSchema)
 	mux.HandleFunc("/openapi.json", s.handleOpenAPI)
+	mux.HandleFunc("/ui", func(w http.ResponseWriter, r *http.Request) {
+		if allowMethod(w, r, http.MethodGet) {
+			http.Redirect(w, r, "/ui/", http.StatusMovedPermanently)
+		}
+	})
+	mux.Handle("/ui/", http.StripPrefix("/ui/", http.FileServer(http.FS(s.webRoot))))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		if allowMethod(w, r, http.MethodGet) {
+			http.Redirect(w, r, "/ui/", http.StatusMovedPermanently)
+		}
+	})
 	mux.HandleFunc("/docs", func(w http.ResponseWriter, r *http.Request) {
 		if allowMethod(w, r, http.MethodGet) {
 			http.Redirect(w, r, "/docs/index.html", http.StatusMovedPermanently)
@@ -168,9 +198,30 @@ func (s *apiService) handleOutputSchema(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *apiService) handleInput(w http.ResponseWriter, r *http.Request) {
-	if !allowMethod(w, r, http.MethodPost) {
+	if !allowMethods(w, r, http.MethodGet, http.MethodPost) {
 		return
 	}
+	if r.Method == http.MethodGet {
+		s.handleInputState(w)
+		return
+	}
+	s.sendInput(w, r)
+}
+
+func (s *apiService) handleInputState(w http.ResponseWriter) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !s.hasInput {
+		writeError(w, http.StatusServiceUnavailable, "input_state_not_initialized", "send all input values once to initialize the controller input state")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"values":    s.inputValues,
+		"updatedAt": s.inputUpdatedAt,
+	})
+}
+
+func (s *apiService) sendInput(w http.ResponseWriter, r *http.Request) {
 	mediaType, _, mediaTypeErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if mediaTypeErr != nil || mediaType != "application/json" {
 		writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json")
@@ -202,10 +253,21 @@ func (s *apiService) handleInput(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_values", err.Error())
 		return
 	}
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
 	if err := s.sender.SendValues(values); err != nil {
 		writeError(w, http.StatusBadGateway, "send_failed", err.Error())
 		return
 	}
+	snapshot := make(map[string]any, len(s.inputSchema.Variables))
+	for i, variable := range s.inputSchema.Variables {
+		snapshot[variable.Name] = values[i]
+	}
+	s.mu.Lock()
+	s.inputValues = snapshot
+	s.inputUpdatedAt = time.Now().UTC()
+	s.hasInput = true
+	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "sent"})
 }
 
@@ -360,10 +422,16 @@ func parseFiniteFloat(value any, bits int) (float64, error) {
 }
 
 func allowMethod(w http.ResponseWriter, r *http.Request, method string) bool {
-	if r.Method == method {
-		return true
+	return allowMethods(w, r, method)
+}
+
+func allowMethods(w http.ResponseWriter, r *http.Request, methods ...string) bool {
+	for _, method := range methods {
+		if r.Method == method {
+			return true
+		}
 	}
-	w.Header().Set("Allow", method)
+	w.Header().Set("Allow", strings.Join(methods, ", "))
 	writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
 	return false
 }

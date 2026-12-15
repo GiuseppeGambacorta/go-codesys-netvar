@@ -30,6 +30,14 @@ func (s *apiService) openAPIDocument() map[string]any {
 				},
 			},
 			"/input": map[string]any{
+				"get": map[string]any{
+					"operationId": "getControllerInputState",
+					"summary":     "Get the last successfully sent input values",
+					"responses": map[string]any{
+						"200": jsonResponse("Last sent controller inputs", schemaRef("InputSnapshot")),
+						"503": jsonResponse("Input state has not been initialized", schemaRef("APIError")),
+					},
+				},
 				"post": map[string]any{
 					"operationId": "sendControllerInputs",
 					"summary":     "Validate and send input values to the controller",
@@ -71,6 +79,7 @@ func (s *apiService) openAPIDocument() map[string]any {
 				"GVLSchema":      gvlSchemaDocument(),
 				"InputValues":    valuesDocument(s.inputSchema),
 				"OutputValues":   valuesDocument(s.outputSchema),
+				"InputSnapshot":  inputSnapshotDocument(),
 				"OutputSnapshot": outputSnapshotDocument(),
 				"InputRequest":   inputRequestDocument(),
 				"SentResponse":   objectDocument(map[string]any{"status": map[string]any{"type": "string", "example": "sent"}}, "status"),
@@ -156,6 +165,13 @@ func fmtStringLengthDescription(variable variableSchema) string {
 func outputSnapshotDocument() map[string]any {
 	return objectDocument(map[string]any{
 		"values":    schemaRef("OutputValues"),
+		"updatedAt": map[string]any{"type": "string", "format": "date-time"},
+	}, "values", "updatedAt")
+}
+
+func inputSnapshotDocument() map[string]any {
+	return objectDocument(map[string]any{
+		"values":    schemaRef("InputValues"),
 		"updatedAt": map[string]any{"type": "string", "format": "date-time"},
 	}, "values", "updatedAt")
 }

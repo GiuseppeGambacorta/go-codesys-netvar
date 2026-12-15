@@ -1,0 +1,167 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", sans-serif;
+  color: #17212b;
+  background: #f3f6f8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  width: min(100% - 32px, 1100px);
+  margin: 40px auto;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+header p,
+.muted {
+  color: #596875;
+}
+
+a {
+  color: #075fb5;
+}
+
+#page-status {
+  min-height: 24px;
+  margin-bottom: 16px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+}
+
+section {
+  padding: 24px;
+  border: 1px solid #d5dde3;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 2px 8px #17212b0a;
+}
+
+form,
+.fields {
+  display: grid;
+  gap: 14px;
+}
+
+label {
+  font-weight: 600;
+}
+
+input,
+select,
+button {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #aebac4;
+  border-radius: 6px;
+  font: inherit;
+}
+
+input[type="checkbox"] {
+  width: 20px;
+  min-height: 20px;
+  vertical-align: middle;
+}
+
+button {
+  border-color: #075fb5;
+  color: white;
+  background: #075fb5;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button:hover {
+  background: #064b8e;
+}
+
+.output-value {
+  display: block;
+  min-height: 36px;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 1.6rem;
+  font-weight: 650;
+}
+
+.output-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+}
+
+.output-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #d5dde3;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.output-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.output-type {
+  margin: 4px 0 0;
+  color: #596875;
+  font-size: 0.8rem;
+}
+
+.output-grid + .muted {
+  margin-top: 14px;
+}
+
+.form-status {
+  min-height: 1.25em;
+  margin-bottom: 0;
+}
+
+.error {
+  color: #a32121;
+}
+
+.muted {
+  margin-bottom: 0;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 520px) {
+  main {
+    margin-top: 24px;
+  }
+
+  header {
+    align-items: flex-start;
+  }
+
+  section {
+    padding: 18px;
+  }
+}

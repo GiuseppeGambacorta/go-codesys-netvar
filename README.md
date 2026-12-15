@@ -22,14 +22,17 @@ Inspired by [EasyNetVars](https://github.com/rossmann-engineering/EasyNetVars).
 Run the API from the project root with `go run ./api`. It listens on `127.0.0.1:8080` by default.
 Use `-http` to change the listen address and `-remote` to set the PLC destination IP address.
 
+- `GET /ui/` — JavaScript interface for selecting controller input/output variables
+- `GET /docs` — Swagger UI
+- `GET /openapi.json` — OpenAPI 3 specification generated from both GVL files
 - `GET /schema/input` — schema for values sent into the controller
 - `GET /schema/output` — schema for values read from the controller
+- `GET /input` — last successfully sent input values (returns `503` until initialized)
 - `POST /input` — validate and send input values as `{"values":{"cmdVal":123}}`
 - `GET /output` — latest complete controller output snapshot (returns `503` until one is received)
 - `GET /healthz` — API process health
-- `GET /openapi.json` — OpenAPI 3 specification generated from both GVL files
-- `GET /docs` — Swagger UI
 
 `input.gvl` describes values sent to the controller; `output.gvl` describes values received from it.
-Input requests must include every variable from `input.gvl` with a value matching its IEC type and range.
+The first input request must initialize every variable from `input.gvl`; later UI edits preserve the other values and resend the complete list.
+Input requests must include every variable with a value matching its IEC type and range.
 Strings are rejected if they exceed their declared byte length or contain a null byte.

@@ -128,6 +128,12 @@ func TestInputEndpointValidatesAndSends(t *testing.T) {
 	if sender.calls != 1 || len(sender.values) != 1 || sender.values[0] != int16(123) {
 		t.Fatalf("unexpected sent values: calls=%d, values=%#v", sender.calls, sender.values)
 	}
+
+	response = httptest.NewRecorder()
+	service.handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/input", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"cmdVal":123`) {
+		t.Fatalf("expected last sent input state, got status %d and body %s", response.Code, response.Body.String())
+	}
 }
 
 func TestInputStringValidation(t *testing.T) {
@@ -197,5 +203,25 @@ func TestSwaggerUIDocsAreServedLocally(t *testing.T) {
 	}
 	if !strings.Contains(response.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("expected HTML response, got %q", response.Header().Get("Content-Type"))
+	}
+}
+
+func TestFrontendIsServedLocally(t *testing.T) {
+	input, output := testSpecs()
+	service, err := newAPIService(input, output, &testSender{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response := httptest.NewRecorder()
+	service.handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/ui/", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "CODESYS Controller") {
+		t.Fatalf("expected frontend page, got status %d and body %s", response.Code, response.Body.String())
+	}
+
+	response = httptest.NewRecorder()
+	service.handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/ui/app.js", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Header().Get("Content-Type"), "javascript") {
+		t.Fatalf("expected frontend JavaScript, got status %d and content type %q", response.Code, response.Header().Get("Content-Type"))
 	}
 }
