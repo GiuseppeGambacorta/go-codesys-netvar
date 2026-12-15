@@ -1,21 +1,23 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <GVL>
-  <Declarations><![CDATA[VAR_GLOBAL
-	cmdVal: INT;
+  <Declarations><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL
+	count : INT;
 END_VAR]]></Declarations>
   <NetvarSettings Protocol="UDP">
-    <ListIdentifier>2</ListIdentifier>
-    <Pack>TRUE</Pack>
-    <Checksum>FALSE</Checksum>
-    <Acknowledge>FALSE</Acknowledge>
-    <CyclicTransmission>TRUE</CyclicTransmission>
-    <TransmissionOnChange>FALSE</TransmissionOnChange>
-    <TransmissionOnEvent>FALSE</TransmissionOnEvent>
+    <ListIdentifier>1</ListIdentifier>
+    <Pack>True</Pack>
+    <Checksum>True</Checksum>
+    <Acknowledge>False</Acknowledge>
+    <CyclicTransmission>True</CyclicTransmission>
+    <TransmissionOnChange>False</TransmissionOnChange>
+    <TransmissionOnEvent>False</TransmissionOnEvent>
     <Interval>T#50ms</Interval>
     <MinGap>T#20ms</MinGap>
+    <EventVariable>
+    </EventVariable>
     <ProtocolSettings>
-      <ProtocolSetting Name="Broadcast Adr." Value="255.255.255.255"></ProtocolSetting>
-      <ProtocolSetting Name="Port" Value="1202"></ProtocolSetting>
+      <ProtocolSetting Name="Broadcast Adr." Value="255.255.255.255" />
+      <ProtocolSetting Name="Port" Value="1203" />
     </ProtocolSettings>
   </NetvarSettings>
 </GVL>

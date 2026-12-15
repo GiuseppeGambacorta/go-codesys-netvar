@@ -11,13 +11,13 @@ func main() {
 		{Name: "cmdVal", Type: netvars.TypeInt},
 	}
 
-	err := netvars.WriteGVLFile("output.gvl", vars, netvars.GVLOptions{
+	err := netvars.WriteGVLFile("input.gvl", vars, netvars.GVLOptions{
 		CobID:    2,
 		Port:     1202,
 		Interval: "T#50ms",
 		MinGap:   "T#20ms",
 	})
 	if err != nil {
-		log.Fatalf("cannot create output.gvl: %v", err)
+		log.Fatalf("cannot create input.gvl: %v", err)
 	}
 }

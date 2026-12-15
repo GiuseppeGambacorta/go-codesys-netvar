@@ -13,5 +13,23 @@ Inspired by [EasyNetVars](https://github.com/rossmann-engineering/EasyNetVars).
 
 ## Examples
 
-- `main.go` — Single bidirectional CLI program: reads `input.gvl` and sends according to `output.gvl`
-- `GVL/main.go` — Generates an `output.gvl` file for CODESYS
+- `main.go` — Interactive CLI for reading controller outputs and sending inputs
+- `api/main.go` — HTTP API based on `input.gvl` and `output.gvl`
+- `GVL/main.go` — Generates `input.gvl` for values sent to the controller
+
+## HTTP API
+
+Run the API from the project root with `go run ./api`. It listens on `127.0.0.1:8080` by default.
+Use `-http` to change the listen address and `-remote` to set the PLC destination IP address.
+
+- `GET /schema/input` — schema for values sent into the controller
+- `GET /schema/output` — schema for values read from the controller
+- `POST /input` — validate and send input values as `{"values":{"cmdVal":123}}`
+- `GET /output` — latest complete controller output snapshot (returns `503` until one is received)
+- `GET /healthz` — API process health
+- `GET /openapi.json` — OpenAPI 3 specification generated from both GVL files
+- `GET /docs` — Swagger UI
+
+`input.gvl` describes values sent to the controller; `output.gvl` describes values received from it.
+Input requests must include every variable from `input.gvl` with a value matching its IEC type and range.
+Strings are rejected if they exceed their declared byte length or contain a null byte.

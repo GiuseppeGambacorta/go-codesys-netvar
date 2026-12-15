@@ -20,21 +20,21 @@ func main() {
 	remoteIP := flag.String("remote", "127.0.0.1", "UDP destination IP address")
 	flag.Parse()
 
-	receiveSpec, err := netvars.ReadGVLFile("input.gvl")
+	inputSpec, err := netvars.ReadGVLFile("input.gvl")
 	if err != nil {
 		log.Fatalf("cannot read input.gvl: %v", err)
 	}
 
-	sendSpec, err := netvars.ReadGVLFile("output.gvl")
+	outputSpec, err := netvars.ReadGVLFile("output.gvl")
 	if err != nil {
-		log.Fatalf("output.gvl is unavailable: run go run ./GVL")
+		log.Fatalf("cannot read output.gvl: %v", err)
 	}
 
 	receiver, err := netvars.NewClient(netvars.Config{
-		CobID:       receiveSpec.CobID,
-		Port:        receiveSpec.Port,
+		CobID:       outputSpec.CobID,
+		Port:        outputSpec.Port,
 		ReadTimeout: 5 * time.Second,
-		Variables:   receiveSpec.Variables,
+		Variables:   outputSpec.Variables,
 	})
 	if err != nil {
 		log.Fatalf("cannot open UDP receiver: %v", err)
@@ -42,10 +42,11 @@ func main() {
 	defer receiver.Close()
 
 	sender, err := netvars.NewClient(netvars.Config{
-		CobID:      sendSpec.CobID,
-		Port:       sendSpec.Port,
+		CobID:      inputSpec.CobID,
+		Port:       inputSpec.Port,
 		RemoteAddr: *remoteIP,
-		Variables:  sendSpec.Variables,
+		SendOnly:   true,
+		Variables:  inputSpec.Variables,
 	})
 	if err != nil {
 		log.Fatalf("cannot open UDP sender: %v", err)
@@ -55,15 +56,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	fmt.Printf("Receiving from UDP :%d (CobID=%d)\n", receiveSpec.Port, receiveSpec.CobID)
-	fmt.Printf("Sending to %s:%d (CobID=%d)\n", *remoteIP, sendSpec.Port, sendSpec.CobID)
+	fmt.Printf("Receiving controller outputs from UDP :%d (CobID=%d)\n", outputSpec.Port, outputSpec.CobID)
+	fmt.Printf("Sending controller inputs to %s:%d (CobID=%d)\n", *remoteIP, inputSpec.Port, inputSpec.CobID)
 	fmt.Println("Enter values separated by spaces, or q to exit.")
 
-	go readLoop(ctx, receiver, receiveSpec.Variables)
-	go cliLoop(ctx, sender, sendSpec.Variables, stop)
-
-	<-ctx.Done()
-	fmt.Println("\nShutting down.")
+	go readLoop(ctx, receiver, outputSpec.Variables)
+	cliLoop(ctx, sender, inputSpec.Variables, stop)
 }
 
 func readLoop(ctx context.Context, client *netvars.Client, vars []netvars.CodesysVar) {
