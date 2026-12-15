@@ -1,6 +1,6 @@
-package easynetvars
+package netvars
 
-// Implementare la firma standard MarshalBinary() ([]byte, error) soddisfa automaticamente encoding.BinaryMarshaler della standard library.
+// Implementing MarshalBinary() ([]byte, error) also satisfies encoding.BinaryMarshaler.
 
 import (
 	"bytes"
@@ -14,7 +14,7 @@ const (
 	MaxPayloadSize = 256
 )
 
-// ProtocolIdentity è la firma "3S-0" in ordine inverso sul wire: {0x00, '-', 'S', '3'}.
+// ProtocolIdentity is the "3S-0" wire signature in reverse order: {0x00, '-', 'S', '3'}.
 var ProtocolIdentity = [4]byte{0x00, 0x2D, 0x53, 0x33}
 
 var (
@@ -23,21 +23,21 @@ var (
 	ErrLengthMismatch  = errors.New("telegram declared length does not match packet size")
 )
 
-// Telegram rappresenta un singolo datagramma UDP del protocollo CODESYS NVL.
+// Telegram represents one CODESYS NVL UDP datagram.
 type Telegram struct {
 	Identity [4]byte
 	ID       uint32
-	Index    uint16 // Cob-ID della Network Variable List
-	SubIndex uint16 // Indice del frammento (0-based)
-	Items    uint16 // Numero di variabili in questo pacchetto
-	Length   uint16 // Lunghezza totale (HeaderSize + len(Data))
-	Counter  uint16 // Contatore ciclico dei pacchetti
+	Index    uint16 // Network Variable List CobID
+	SubIndex uint16 // Zero-based fragment index
+	Items    uint16 // Number of variables in this packet
+	Length   uint16 // Total length (HeaderSize + len(Data))
+	Counter  uint16 // Cyclic packet counter
 	Flags    uint8
 	Checksum uint8
 	Data     []byte
 }
 
-// NewTelegram crea un telegramma precompilato con l'identity standard di CODESYS.
+// NewTelegram creates a telegram with the standard CODESYS protocol identity.
 func NewTelegram(cobID, subIndex, items, counter uint16, payload []byte) Telegram {
 	return Telegram{
 		Identity: ProtocolIdentity,
@@ -51,7 +51,7 @@ func NewTelegram(cobID, subIndex, items, counter uint16, payload []byte) Telegra
 	}
 }
 
-// MarshalBinary serializza header (20 byte Little Endian) e payload in un slice di byte.
+// MarshalBinary serializes the 20-byte Little Endian header and payload into bytes.
 func (t Telegram) MarshalBinary() ([]byte, error) {
 	totalLen := HeaderSize + len(t.Data)
 	if totalLen > 0xFFFF {
@@ -73,7 +73,7 @@ func (t Telegram) MarshalBinary() ([]byte, error) {
 	return buf, nil
 }
 
-// UnmarshalTelegram decodifica e valida un datagramma UDP grezzo.
+// UnmarshalTelegram decodes and validates a raw UDP datagram.
 func UnmarshalTelegram(raw []byte) (Telegram, error) {
 	if len(raw) < HeaderSize {
 		return Telegram{}, ErrPacketTooShort
@@ -98,7 +98,7 @@ func UnmarshalTelegram(raw []byte) (Telegram, error) {
 		return Telegram{}, fmt.Errorf("%w: header=%d, actual=%d", ErrLengthMismatch, t.Length, len(raw))
 	}
 
-	// Copia difensiva del payload per evitare aliasing col buffer di ricezione UDP
+	// Defensively copy the payload to avoid aliasing the UDP receive buffer.
 	t.Data = make([]byte, len(raw)-HeaderSize)
 	copy(t.Data, raw[HeaderSize:])
 

@@ -1,4 +1,4 @@
-package easynetvars
+package netvars
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 const (
 	DefaultPort    = 1202
 	DefaultTimeout = 5 * time.Second
-	maxUDPPacket   = 512 // Header (20) + MaxPayload (256) + margine
+	maxUDPPacket   = 512 // Header (20) + MaxPayload (256) + margin
 )
 
 var (
@@ -21,17 +21,17 @@ var (
 	ErrSchemaMismatch = errors.New("received telegram does not match expected variable plan")
 )
 
-// Config contiene i parametri di rete e lo schema variabili di una Network Variable List.
+// Config contains network parameters and the variable schema for a Network Variable List.
 type Config struct {
-	CobID       uint16 // List Identifier della NVL (default: 1)
-	Port        int    // Porta UDP locale di ascolto / destinazione (default: 1202)
-	RemoteAddr  string // IP destinazione per Send (es. "192.168.1.255" o IP PLC)
+	CobID       uint16 // NVL List Identifier (default: 1)
+	Port        int    // Local listen or destination UDP port (default: 1202)
+	RemoteAddr  string // Destination IP for Send (for example "192.168.1.255" or a PLC IP)
 	SendOnly    bool
-	ReadTimeout time.Duration // Timeout massimo per ricevere un ciclo completo (default: 5s)
-	Variables   []VarDef      // Definizione ordinata delle variabili nella GVL
+	ReadTimeout time.Duration // Maximum timeout for receiving a complete cycle (default: 5s)
+	Variables   []CodesysVar  // Ordered variable definitions from the GVL
 }
 
-// Client gestisce la comunicazione UDP bidirezionale con dispositivi CODESYS tramite protocollo NVL.
+// Client manages bidirectional CODESYS NVL communication over UDP.
 type Client struct {
 	cfg   Config
 	plans []ChunkPlan
@@ -44,7 +44,7 @@ type Client struct {
 	closed      bool
 }
 
-// NewClient valida lo schema variabili, calcola i chunk da 256 byte e apre il socket UDP.
+// NewClient validates the variable schema, computes 256-byte chunks, and opens the UDP socket.
 func NewClient(cfg Config) (*Client, error) {
 	if cfg.CobID == 0 {
 		cfg.CobID = 1
@@ -69,7 +69,7 @@ func NewClient(cfg Config) (*Client, error) {
 		}
 	}
 
-	// ListenPacket su ":port" permette di ricevere pacchetti broadcast e unicast sulla porta NVL
+	// ListenPacket on ":port" receives broadcast and unicast packets on the NVL port.
 	listenAddr := fmt.Sprintf(":%d", cfg.Port)
 	if cfg.SendOnly {
 		listenAddr = ":0"
@@ -88,7 +88,7 @@ func NewClient(cfg Config) (*Client, error) {
 	}, nil
 }
 
-// Close chiude il socket UDP sottostante.
+// Close closes the underlying UDP socket.
 func (c *Client) Close() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -99,8 +99,8 @@ func (c *Client) Close() error {
 	return c.conn.Close()
 }
 
-// ReadValues attende un ciclo completo di datagrammi per il CobID configurato e restituisce
-// tutti i valori decodificati nello stesso ordine di Config.Variables.
+// ReadValues waits for a complete datagram cycle for the configured CobID and returns
+// all decoded values in the same order as Config.Variables.
 func (c *Client) ReadValues(ctx context.Context) ([]any, error) {
 	deadline := time.Now().Add(c.cfg.ReadTimeout)
 	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
@@ -132,21 +132,21 @@ func (c *Client) ReadValues(ctx context.Context) ([]any, error) {
 
 		tg, err := UnmarshalTelegram(buf[:n])
 		if err != nil {
-			// Ignora pacchetti non-CODESYS o malformati presenti sulla stessa porta
+			// Ignore non-CODESYS or malformed packets on the same port.
 			continue
 		}
 
-		// Filtra per Cob-ID (altre NVL sulla rete usano CobID diversi sulla stessa porta 1202)
+		// Filter by CobID (other NVLs on the network use different CobIDs on the same port).
 		if tg.Index != c.cfg.CobID {
 			continue
 		}
 
-		// Se arriva SubIndex 0 mentre eravamo a metà ciclo, un pacchetto si è perso: riallineiamo
+		// SubIndex 0 restarts a cycle when a previous datagram is lost.
 		if tg.SubIndex == 0 {
 			result = result[:0]
 			expectedSubIndex = 0
 		} else if tg.SubIndex != expectedSubIndex {
-			// Frammento fuori sequenza o ciclo già iniziato prima dell'ascolto: aspetta il prossimo SubIndex 0
+			// Out-of-sequence fragment or cycle started before listening: wait for the next SubIndex 0.
 			result = result[:0]
 			expectedSubIndex = 0
 			continue
@@ -170,7 +170,7 @@ func (c *Client) ReadValues(ctx context.Context) ([]any, error) {
 	return result, nil
 }
 
-// SendValues serializza e trasmette tutti i datagrammi della NVL verso Config.RemoteAddr.
+// SendValues serializes and transmits every NVL datagram to Config.RemoteAddr.
 func (c *Client) SendValues(values []any) error {
 	if c.dstUDP == nil {
 		return errors.New("RemoteAddr must be configured to send values")
@@ -187,7 +187,7 @@ func (c *Client) SendValues(values []any) error {
 	}
 
 	for _, plan := range c.plans {
-		c.sendCounter++ // uint16 wrappa naturalmente da 65535 a 0 in Go
+		c.sendCounter++ // uint16 naturally wraps from 65535 to 0 in Go
 
 		payload, err := MarshalPayload(
 			c.cfg.Variables[plan.StartIdx:plan.EndIdx],

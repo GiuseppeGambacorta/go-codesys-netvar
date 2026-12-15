@@ -1,8 +1,8 @@
-package easynetvars
+package netvars
 
 import "fmt"
 
-// DataType rappresenta i tipi IEC 61131-3 supportati dal protocollo CODESYS NVL.
+// DataType represents the IEC 61131-3 types supported by the CODESYS NVL protocol.
 type DataType uint8
 
 const (
@@ -18,12 +18,12 @@ const (
 	TypeUDInt                      // UDINT (4 byte, uint32)
 	TypeReal                       // REAL (4 byte, float32)
 	TypeLReal                      // LREAL (8 byte, float64)
-	TypeString                     // STRING(N) (N + 1 byte con terminatore null)
+	TypeString                     // STRING(N) (N + 1 bytes with null terminator)
 )
 
 const DefaultStringLength = 80
 
-// WireSize restituisce la dimensione in byte occupata dal tipo nel payload UDP.
+// WireSize returns the byte size occupied by the type in the UDP payload.
 func (dt DataType) WireSize(stringLen int) (int, error) {
 	switch dt {
 	case TypeBool, TypeByte, TypeSInt, TypeUSInt:
@@ -44,7 +44,7 @@ func (dt DataType) WireSize(stringLen int) (int, error) {
 	}
 }
 
-// String restituisce il nome IEC 61131-3 del tipo (utile per debug ed export GVL).
+// String returns the IEC 61131-3 type name (useful for debugging and GVL export).
 func (dt DataType) String() string {
 	switch dt {
 	case TypeBool:
@@ -78,14 +78,14 @@ func (dt DataType) String() string {
 	}
 }
 
-// VarDef descrive una singola variabile all'interno di una Network Variable List (NVL).
-type VarDef struct {
+// CodesysVar describes one variable in a Network Variable List (NVL).
+type CodesysVar struct {
 	Name      string
 	Type      DataType
-	StringLen int // Usato solo se Type == TypeString; 0 implica DefaultStringLength (80)
+	StringLen int // Used only for TypeString; 0 means DefaultStringLength (80)
 }
 
-// Size restituisce i byte occupati dalla variabile nel datagramma.
-func (v VarDef) Size() (int, error) {
+// Size returns the bytes occupied by the variable in the datagram.
+func (v CodesysVar) Size() (int, error) {
 	return v.Type.WireSize(v.StringLen)
 }

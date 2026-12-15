@@ -1,6 +1,6 @@
 # GolangCodesys
 
-A zero-dependency Go library (`easynetvars`) for exchanging **CODESYS Network Variable Lists (NVL)** over UDP.
+A zero-dependency Go library (`netvars`) for exchanging **CODESYS Network Variable Lists (NVL)** over UDP.
 
 Inspired by [EasyNetVars](https://github.com/rossmann-engineering/EasyNetVars).
 
@@ -13,6 +13,5 @@ Inspired by [EasyNetVars](https://github.com/rossmann-engineering/EasyNetVars).
 
 ## Examples
 
-- `main.go` — UDP receiver reading its variable schema from `input.gvl`
-- `sender/main.go` — Interactive CLI sender transmitting an `INT` variable
+- `main.go` — Single bidirectional CLI program: reads `input.gvl` and sends according to `output.gvl`
 - `GVL/main.go` — Generates an `output.gvl` file for CODESYS

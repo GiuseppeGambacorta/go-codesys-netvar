@@ -1,4 +1,4 @@
-package easynetvars
+package netvars
 
 import (
 	"errors"
@@ -10,22 +10,22 @@ var (
 	ErrVariableTooLarge = errors.New("single variable exceeds maximum 256-byte datagram payload")
 )
 
-// ChunkPlan descrive quale sottoinsieme di variabili entra in un singolo datagramma (SubIndex).
+// ChunkPlan describes the variables contained in one datagram (SubIndex).
 type ChunkPlan struct {
 	SubIndex uint16
-	StartIdx int // Inclusivo, indice in []VarDef
-	EndIdx   int // Esclusivo, indice in []VarDef (usabile direttamente come defs[StartIdx:EndIdx])
-	ByteSize int // Dimensione esatta del payload in byte (<= MaxPayloadSize)
+	StartIdx int // Inclusive index in []CodesysVar
+	EndIdx   int // Exclusive index in []CodesysVar
+	ByteSize int // Exact payload size in bytes (<= MaxPayloadSize)
 }
 
-// ItemCount restituisce il numero di variabili incluse in questo chunk.
+// ItemCount returns the number of variables included in this chunk.
 func (c ChunkPlan) ItemCount() uint16 {
 	return uint16(c.EndIdx - c.StartIdx)
 }
 
-// PlanChunks suddivide una lista di VarDef in datagrammi da massimo 256 byte di payload,
-// senza spezzare mai una singola variabile a metà tra due pacchetti.
-func PlanChunks(defs []VarDef) ([]ChunkPlan, error) {
+// PlanChunks splits a variable list into datagrams of at most 256 payload bytes,
+// without splitting a single variable across datagrams.
+func PlanChunks(defs []CodesysVar) ([]ChunkPlan, error) {
 	if len(defs) == 0 {
 		return nil, ErrEmptyVarList
 	}
@@ -44,7 +44,7 @@ func PlanChunks(defs []VarDef) ([]ChunkPlan, error) {
 			return nil, fmt.Errorf("var %d (%s): size %d: %w", i, v.Name, size, ErrVariableTooLarge)
 		}
 
-		// Se aggiungere questa variabile supera i 256 byte, chiudiamo il chunk precedente
+		// Close the current chunk before adding a variable that exceeds 256 bytes.
 		if currentBytes+size > MaxPayloadSize && i > startIdx {
 			plans = append(plans, ChunkPlan{
 				SubIndex: subIndex,
@@ -60,7 +60,7 @@ func PlanChunks(defs []VarDef) ([]ChunkPlan, error) {
 		currentBytes += size
 	}
 
-	// Chiude l'ultimo chunk rimanente
+	// Close the final chunk.
 	plans = append(plans, ChunkPlan{
 		SubIndex: subIndex,
 		StartIdx: startIdx,

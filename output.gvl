@@ -13,5 +13,9 @@ END_VAR]]></Declarations>
     <TransmissionOnEvent>FALSE</TransmissionOnEvent>
     <Interval>T#50ms</Interval>
     <MinGap>T#20ms</MinGap>
+    <ProtocolSettings>
+      <ProtocolSetting Name="Broadcast Adr." Value="255.255.255.255"></ProtocolSetting>
+      <ProtocolSetting Name="Port" Value="1202"></ProtocolSetting>
+    </ProtocolSettings>
   </NetvarSettings>
 </GVL>

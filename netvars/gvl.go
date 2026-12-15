@@ -1,4 +1,4 @@
-package easynetvars
+package netvars
 
 import (
 	"encoding/xml"
@@ -20,50 +20,65 @@ type gvlCData struct {
 }
 
 type netvarSettings struct {
-	Protocol             string `xml:"Protocol,attr"`
-	ListIdentifier       uint16 `xml:"ListIdentifier"`
-	Pack                 string `xml:"Pack"`
-	Checksum             string `xml:"Checksum"`
-	Acknowledge          string `xml:"Acknowledge"`
-	CyclicTransmission   string `xml:"CyclicTransmission"`
-	TransmissionOnChange string `xml:"TransmissionOnChange"`
-	TransmissionOnEvent  string `xml:"TransmissionOnEvent"`
-	Interval             string `xml:"Interval"`
-	MinGap               string `xml:"MinGap"`
+	Protocol             string           `xml:"Protocol,attr"`
+	ListIdentifier       uint16           `xml:"ListIdentifier"`
+	Pack                 string           `xml:"Pack"`
+	Checksum             string           `xml:"Checksum"`
+	Acknowledge          string           `xml:"Acknowledge"`
+	CyclicTransmission   string           `xml:"CyclicTransmission"`
+	TransmissionOnChange string           `xml:"TransmissionOnChange"`
+	TransmissionOnEvent  string           `xml:"TransmissionOnEvent"`
+	Interval             string           `xml:"Interval"`
+	MinGap               string           `xml:"MinGap"`
+	ProtocolSettings     protocolSettings `xml:"ProtocolSettings"`
 }
 
-// GVLOptions permette di personalizzare i parametri di rete nel file .gvl esportato.
-// I campi lasciati a zero assumono i valori predefiniti del protocollo (UDP, Pack=TRUE, T#50ms, T#20ms).
+type protocolSettings struct {
+	Settings []protocolSetting `xml:"ProtocolSetting"`
+}
+
+type protocolSetting struct {
+	Name  string `xml:"Name,attr"`
+	Value string `xml:"Value,attr"`
+}
+
+// GVLOptions customizes the network settings written to a .gvl file.
+// Zero values use the protocol defaults (UDP, Pack=TRUE, T#50ms, T#20ms).
 type GVLOptions struct {
 	CobID    uint16
+	Port     int
 	Interval string // Default: "T#50ms"
 	MinGap   string // Default: "T#20ms"
 }
 
-// GVLSpec rappresenta lo schema estratto da un file .gvl di CODESYS.
+// GVLSpec represents the schema extracted from a CODESYS .gvl file.
 type GVLSpec struct {
 	CobID     uint16
+	Port      int
 	Interval  string
 	MinGap    string
 	Pack      bool
 	Checksum  bool
-	Variables []VarDef
+	Variables []CodesysVar
 }
 
 var (
-	// Cattura "nomeVar : TIPO;" o "nomeVar : STRING(N);" ignorando eventuali valori iniziali ":= ..."
+	// Match "varName : TYPE;" or "varName : STRING(N);" and ignore optional ":= ..." initializers.
 	varDeclRegex   = regexp.MustCompile(`(?i)^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*([a-zA-Z0-9_]+)(?:\s*\(\s*(\d+)\s*\))?\s*(?::=.*)?;`)
 	blockCommentRe = regexp.MustCompile(`(?s)\(\*.*?\*\)`)
 	pragmaRe       = regexp.MustCompile(`(?s)\{.*?\}`)
 )
 
-// MarshalGVL genera il contenuto XML di una Network Variable List importabile in CODESYS.
-func MarshalGVL(defs []VarDef, opts GVLOptions) ([]byte, error) {
+// MarshalGVL generates XML for a CODESYS-importable Network Variable List.
+func MarshalGVL(defs []CodesysVar, opts GVLOptions) ([]byte, error) {
 	if len(defs) == 0 {
 		return nil, ErrEmptyVarList
 	}
 	if opts.CobID == 0 {
 		opts.CobID = 1
+	}
+	if opts.Port == 0 {
+		opts.Port = DefaultPort
 	}
 	if opts.Interval == "" {
 		opts.Interval = "T#50ms"
@@ -113,6 +128,10 @@ func MarshalGVL(defs []VarDef, opts GVLOptions) ([]byte, error) {
 			TransmissionOnEvent:  "FALSE",
 			Interval:             opts.Interval,
 			MinGap:               opts.MinGap,
+			ProtocolSettings: protocolSettings{Settings: []protocolSetting{
+				{Name: "Broadcast Adr.", Value: "255.255.255.255"},
+				{Name: "Port", Value: strconv.Itoa(opts.Port)},
+			}},
 		},
 	}
 
@@ -124,8 +143,8 @@ func MarshalGVL(defs []VarDef, opts GVLOptions) ([]byte, error) {
 	return append([]byte(xml.Header), append(out, '\n')...), nil
 }
 
-// WriteGVLFile serializza e salva il file .gvl su disco.
-func WriteGVLFile(filename string, defs []VarDef, opts GVLOptions) error {
+// WriteGVLFile serializes and saves a .gvl file to disk.
+func WriteGVLFile(filename string, defs []CodesysVar, opts GVLOptions) error {
 	data, err := MarshalGVL(defs, opts)
 	if err != nil {
 		return err
@@ -133,7 +152,7 @@ func WriteGVLFile(filename string, defs []VarDef, opts GVLOptions) error {
 	return os.WriteFile(filename, data, 0o644)
 }
 
-// ParseGVL decodifica un file XML .gvl esportato da CODESYS e restituisce CobID, impostazioni e lista variabili.
+// ParseGVL decodes CODESYS .gvl XML and returns CobID, settings, and variables.
 func ParseGVL(xmlData []byte) (GVLSpec, error) {
 	var doc gvlDocument
 	if err := xml.Unmarshal(xmlData, &doc); err != nil {
@@ -153,8 +172,19 @@ func ParseGVL(xmlData []byte) (GVLSpec, error) {
 		cobID = 1
 	}
 
+	port := DefaultPort
+	for _, setting := range doc.NetvarSettings.ProtocolSettings.Settings {
+		if setting.Name == "Port" {
+			parsedPort, err := strconv.Atoi(strings.TrimSpace(setting.Value))
+			if err == nil && parsedPort > 0 {
+				port = parsedPort
+			}
+		}
+	}
+
 	return GVLSpec{
 		CobID:     cobID,
+		Port:      port,
 		Interval:  strings.TrimSpace(doc.NetvarSettings.Interval),
 		MinGap:    strings.TrimSpace(doc.NetvarSettings.MinGap),
 		Pack:      strings.EqualFold(strings.TrimSpace(doc.NetvarSettings.Pack), "TRUE"),
@@ -163,7 +193,7 @@ func ParseGVL(xmlData []byte) (GVLSpec, error) {
 	}, nil
 }
 
-// ReadGVLFile legge un file .gvl da disco e lo parsa in GVLSpec.
+// ReadGVLFile reads a .gvl file from disk and parses it into GVLSpec.
 func ReadGVLFile(filename string) (GVLSpec, error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
@@ -172,16 +202,16 @@ func ReadGVLFile(filename string) (GVLSpec, error) {
 	return ParseGVL(data)
 }
 
-func parseDeclarations(decl string) ([]VarDef, error) {
-	// Rimuove commenti a blocco (* ... *) e pragma {attribute '...'}
+func parseDeclarations(decl string) ([]CodesysVar, error) {
+	// Remove block comments (* ... *) and pragmas {attribute '...'}.
 	cleaned := blockCommentRe.ReplaceAllString(decl, "")
 	cleaned = pragmaRe.ReplaceAllString(cleaned, "")
 
-	var defs []VarDef
+	var defs []CodesysVar
 	inVarBlock := false
 
 	for lineNum, rawLine := range strings.Split(cleaned, "\n") {
-		// Rimuove commenti inline //
+		// Remove inline comments.
 		if idx := strings.Index(rawLine, "//"); idx >= 0 {
 			rawLine = rawLine[:idx]
 		}
@@ -229,7 +259,7 @@ func parseDeclarations(decl string) ([]VarDef, error) {
 			}
 		}
 
-		defs = append(defs, VarDef{
+		defs = append(defs, CodesysVar{
 			Name:      name,
 			Type:      dt,
 			StringLen: strLen,

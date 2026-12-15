@@ -1,4 +1,4 @@
-package easynetvars
+package netvars
 
 import (
 	"bytes"
@@ -14,9 +14,9 @@ var (
 	ErrTypeMismatch       = errors.New("value type does not match variable definition")
 )
 
-// MarshalPayload serializza una fetta di valori secondo le relative VarDef in un buffer Little Endian.
-// Se expectedSize > 0 (es. da ChunkPlan.ByteSize), prealloca il buffer esatto senza riallocazioni.
-func MarshalPayload(defs []VarDef, values []any, expectedSize int) ([]byte, error) {
+// MarshalPayload serializes values for CodesysVar definitions into a Little Endian buffer.
+// If expectedSize is set, such as by ChunkPlan.ByteSize, preallocate the exact buffer.
+func MarshalPayload(defs []CodesysVar, values []any, expectedSize int) ([]byte, error) {
 	if len(defs) != len(values) {
 		return nil, fmt.Errorf("%w: defs=%d, values=%d", ErrValueCountMismatch, len(defs), len(values))
 	}
@@ -121,13 +121,13 @@ func MarshalPayload(defs []VarDef, values []any, expectedSize int) ([]byte, erro
 				maxLen = DefaultStringLength
 			}
 			wireLen := maxLen + 1
-			// Tronca se la stringa eccede FieldLength, lasciando sempre il terminatore nullo finale
+			// Truncate strings that exceed FieldLength and preserve the final null terminator.
 			raw := []byte(v)
 			if len(raw) > maxLen {
 				raw = raw[:maxLen]
 			}
 			copy(buf[offset:offset+wireLen], raw)
-			// Il resto del blocco (incluso buf[offset+len(raw)]) è già 0x00 per make([]byte)
+			// The remainder of the block, including buf[offset+len(raw)], is already zero-filled.
 			offset += wireLen
 
 		default:
@@ -138,8 +138,8 @@ func MarshalPayload(defs []VarDef, values []any, expectedSize int) ([]byte, erro
 	return buf, nil
 }
 
-// UnmarshalPayload decodifica i byte di un singolo datagramma nei valori tipizzati corrispondenti a defs.
-func UnmarshalPayload(defs []VarDef, data []byte) ([]any, error) {
+// UnmarshalPayload decodes one datagram payload into typed values corresponding to defs.
+func UnmarshalPayload(defs []CodesysVar, data []byte) ([]any, error) {
 	values := make([]any, 0, len(defs))
 	offset := 0
 
